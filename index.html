@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RLCS 树叶字母</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(135deg,#0e7490,#22d3ee 55%,#06b6d4)}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+function draw(){
+const c=document.getElementById('c'),x=c.getContext('2d');
+x.clearRect(0,0,c.width,c.height);
+const W=c.width=innerWidth,H=c.height=innerHeight;
+const chs=['R','L','C','S'],cols=['#ffb454','#86efac','#fde047','#c4b5fd'];
+const fs=Math.min(W/3.8,H/1.7);
+x.font=`900 ${fs}px sans-serif`;
+const adv=chs.map(ch=>x.measureText(ch).width);
+const gap=fs*0.15,pad=fs*0.15;
+const tw=adv.reduce((a,b)=>a+b,0)+gap*3;
+const off=document.createElement('canvas');
+const ow=Math.ceil(tw+pad*2),oh=Math.ceil(fs*1.3);
+off.width=ow;off.height=oh;
+const o=off.getContext('2d');
+o.font=`900 ${fs}px sans-serif`;o.textBaseline='middle';o.fillStyle='#fff';
+let px=pad;const bounds=[];
+chs.forEach((ch,i)=>{bounds.push([px,px+adv[i]]);o.fillText(ch,px,oh/2);px+=adv[i]+gap;});
+const d=o.getImageData(0,0,ow,oh).data;
+const step=Math.max(8,fs/24);
+const ox=(W-tw)/2,oy=(H-oh)/2;
+function leaf(cx,cy,ang,len,col){
+  x.save();x.translate(cx,cy);x.rotate(ang);x.fillStyle=col;
+  x.beginPath();x.moveTo(-len/2,0);
+  x.quadraticCurveTo(0,-len/2.6,len/2,0);
+  x.quadraticCurveTo(0,len/2.6,-len/2,0);x.fill();
+  x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=1;
+  x.beginPath();x.moveTo(-len/2,0);x.lineTo(len/2,0);x.stroke();
+  x.restore();
+}
+for(let gy=0;gy*step<oh;gy++)for(let gx=0;gx*step<ow;gx++){
+  const px=Math.round(gx*step),py=Math.round(gy*step);
+  if(d[(py*ow+px)*4+3]>120){
+    let ci=bounds.findIndex(b=>gx*step>=b[0]&&gx*step<b[1]);
+    if(ci<0)ci=0;
+    leaf(ox+px-pad,oy+py,(gx*gy)%Math.PI,step*1.55,cols[ci]);
+  }
+}
+}
+if(document.fonts&&document.fonts.ready){document.fonts.ready.then(draw);}else{draw();}
+setTimeout(draw,300);
+</script>
+</body>
+</html>
