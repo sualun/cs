@@ -1,57 +1,362 @@
-<!doctype html>
-<html lang="zh">
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RLCS</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RLCS · 树叶拼字</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(135deg,#0e7490,#22d3ee 55%,#06b6d4)}
-  canvas{display:block;width:100%;height:100%}
+  :root {
+    --ink: #3d3a33;
+    --muted: #8b877b;
+    --glow1: rgba(184, 51, 42, .22);
+    --glow2: rgba(95, 160, 82, .22);
+    --glow3: rgba(232, 185, 43, .22);
+    --glow4: rgba(64, 111, 168, .22);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    position: relative;
+    background: linear-gradient(135deg, #f9f8f5 0%, #eef1f4 48%, #f8f5f0 100%);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 22px;
+    overflow: hidden;
+  }
+  /* 随四字母颜色生成的柔和光晕，缓慢流动，透过玻璃面板呈现层次 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -12%;
+    z-index: 0;
+    pointer-events: none;
+    filter: blur(48px);
+    background-image:
+      radial-gradient(38% 42% at 16% 22%, var(--glow1) 0%, transparent 72%),
+      radial-gradient(36% 40% at 84% 20%, var(--glow2) 0%, transparent 72%),
+      radial-gradient(40% 44% at 20% 82%, var(--glow3) 0%, transparent 72%),
+      radial-gradient(38% 42% at 82% 80%, var(--glow4) 0%, transparent 72%);
+    animation: ambient 20s ease-in-out infinite alternate;
+    transition: opacity .6s ease;
+  }
+  @keyframes ambient {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    to   { transform: translate3d(1.5%, 1%, 0) scale(1.07); }
+  }
+  .sheet {
+    position: relative;
+    z-index: 1;
+    width: min(1160px, 100%);
+    padding: 14px 26px 20px;
+    border-radius: 24px;
+    background: linear-gradient(145deg, rgba(255,255,255,.52) 0%, rgba(255,255,255,.20) 100%);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    border: 1px solid rgba(255,255,255,.72);
+    box-shadow:
+      0 32px 72px rgba(34, 40, 52, .10),
+      0 4px 16px rgba(34, 40, 52, .04),
+      inset 0 1px 1px rgba(255,255,255,.92),
+      inset 0 -1px 1px rgba(255,255,255,.32);
+    overflow: hidden;
+  }
+  /* 玻璃边缘的高光折射 */
+  .sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: radial-gradient(70% 50% at 12% 0%, rgba(255,255,255,.46) 0%, transparent 70%);
+  }
+  .date {
+    position: relative;
+    z-index: 2;
+    font-size: 11px;
+    letter-spacing: .14em;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    text-align: right;
+    opacity: .8;
+  }
+  svg#art {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+  .float-leaf { animation: sway 7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: bottom center; }
+  @keyframes sway {
+    from { rotate: -3deg; }
+    to   { rotate: 3deg; }
+  }
+  @media (max-width: 720px) {
+    body { padding: 16px 10px; }
+    .sheet { padding: 10px 12px 14px; border-radius: 18px; }
+    .date { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+  <main class="sheet">
+    <div class="date" id="dateText"></div>
+    <svg id="art" viewBox="0 0 1200 520" role="img" aria-label="由不同颜色的树叶拼成的 RLCS 四个字母">
+      <defs>
+        <filter id="leafShadow" x="-10%" y="-10%" width="120%" height="120%">
+          <feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#2b1f16" flood-opacity="0.16"/>
+        </filter>
+      </defs>
+      <g id="letters" filter="url(#leafShadow)"></g>
+      <g id="scatter"></g>
+    </svg>
+  </main>
+
 <script>
-function draw(){
-const c=document.getElementById('c'),x=c.getContext('2d');
-x.clearRect(0,0,c.width,c.height);
-const W=c.width=innerWidth,H=c.height=innerHeight;
-const chs=['R','L','C','S'],cols=['#ffb454','#86efac','#fde047','#c4b5fd'];
-const fs=Math.min(W/3.8,H/1.7);
-x.font=`900 ${fs}px sans-serif`;
-const adv=chs.map(ch=>x.measureText(ch).width);
-const gap=fs*0.15,pad=fs*0.15;
-const tw=adv.reduce((a,b)=>a+b,0)+gap*3;
-const off=document.createElement('canvas');
-const ow=Math.ceil(tw+pad*2),oh=Math.ceil(fs*1.3);
-off.width=ow;off.height=oh;
-const o=off.getContext('2d');
-o.font=`900 ${fs}px sans-serif`;o.textBaseline='middle';o.fillStyle='#fff';
-let px=pad;const bounds=[];
-chs.forEach((ch,i)=>{bounds.push([px,px+adv[i]]);o.fillText(ch,px,oh/2);px+=adv[i]+gap;});
-const d=o.getImageData(0,0,ow,oh).data;
-const step=Math.max(8,fs/24);
-const ox=(W-tw)/2,oy=(H-oh)/2;
-function leaf(cx,cy,ang,len,col){
-  x.save();x.translate(cx,cy);x.rotate(ang);x.fillStyle=col;
-  x.beginPath();x.moveTo(-len/2,0);
-  x.quadraticCurveTo(0,-len/2.6,len/2,0);
-  x.quadraticCurveTo(0,len/2.6,-len/2,0);x.fill();
-  x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=1;
-  x.beginPath();x.moveTo(-len/2,0);x.lineTo(len/2,0);x.stroke();
-  x.restore();
-}
-for(let gy=0;gy*step<oh;gy++)for(let gx=0;gx*step<ow;gx++){
-  const px=Math.round(gx*step),py=Math.round(gy*step);
-  if(d[(py*ow+px)*4+3]>120){
-    let ci=bounds.findIndex(b=>gx*step>=b[0]&&gx*step<b[1]);
-    if(ci<0)ci=0;
-    leaf(ox+px-pad,oy+py,(gx*gy)%Math.PI,step*1.55,cols[ci]);
+(function () {
+  "use strict";
+
+  // 14 种植物叶色，按色相间隔挑选出 4 种分配给 R / L / C / S
+  const LEAF_COLORS = [
+    { name: "枫叶红", hex: "#b8332a" },
+    { name: "绛红",   hex: "#a32c46" },
+    { name: "珊瑚橙", hex: "#e06d53" },
+    { name: "琥珀橙", hex: "#d97a2b" },
+    { name: "银杏黄", hex: "#e8b92b" },
+    { name: "橄榄黄", hex: "#9aa841" },
+    { name: "春芽绿", hex: "#5fa052" },
+    { name: "松针青", hex: "#2f6b56" },
+    { name: "荷塘碧", hex: "#3d9c98" },
+    { name: "湖蓝",   hex: "#4d8ec4" },
+    { name: "靛蓝",   hex: "#406fa8" },
+    { name: "紫藤紫", hex: "#8f5aa8" },
+    { name: "藕荷",   hex: "#b67db4" },
+    { name: "樱花粉", hex: "#e398ab" }
+  ];
+
+  // 中性纸色，衬托四个字母各自的色彩
+  const PAPERS = [
+    { bg: "#f7f3ea", paper: "#fffdf7", ink: "#3d3a33" },
+    { bg: "#f0f2ee", paper: "#fbfcf8", ink: "#333c36" },
+    { bg: "#eef2f5", paper: "#fafcfd", ink: "#323b45" },
+    { bg: "#f6f1ee", paper: "#fdfaf8", ink: "#3f3734" }
+  ];
+
+  // 日期种子 + 每次加载的随机扰动：既与当天日期相关，刷新又会变化
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const dateKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const salt = Math.floor(Math.random() * 1e9);
+  const seedStr = `${dateKey}#${salt}`;
+
+  function hashString(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
   }
-}
-}
-if(document.fonts&&document.fonts.ready){document.fonts.ready.then(draw);}else{draw();}
-setTimeout(draw,300);
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const rand = mulberry32(hashString(seedStr));
+  const rr = (min, max) => min + rand() * (max - min);
+  const pick = arr => arr[Math.floor(rand() * arr.length)];
+
+  function parseColor(c) {
+    if (c[0] === "#") {
+      const v = parseInt(c.slice(1), 16);
+      return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    }
+    return c.match(/\d+/g).map(Number);
+  }
+  function mix(colorA, colorB, t) {
+    const a = parseColor(colorA), b = parseColor(colorB);
+    const c = a.map((x, i) => Math.round(x + (b[i] - x) * t));
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  }
+  function hueOf(hex) {
+    const [r, g, b] = parseColor(hex).map(v => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) {
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (max === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return h * 360;
+  }
+  function hueDist(a, b) {
+    const d = Math.abs(a - b) % 360;
+    return Math.min(d, 360 - d);
+  }
+
+  // 按日期哈希决定当日基础，再叠加刷新随机量：日期相关，刷新换色
+  const dayBase = hashString(dateKey);
+  const paper = PAPERS[(dayBase + Math.floor(rand() * PAPERS.length)) % PAPERS.length];
+
+  // 先随机洗牌，再贪心挑出色相尽可能分散的 4 种颜色
+  const shuffled = LEAF_COLORS.slice().sort(() => rand() - 0.5);
+  const chosen = [shuffled[0]];
+  while (chosen.length < 4) {
+    let best = null, bestScore = -1;
+    for (const item of shuffled) {
+      if (chosen.includes(item)) continue;
+      const score = Math.min(...chosen.map(c => hueDist(hueOf(c.hex), hueOf(item.hex)))) + rand() * 8;
+      if (score > bestScore) { bestScore = score; best = item; }
+    }
+    chosen.push(best);
+  }
+  const LETTER_COLORS = chosen;
+
+  // 每个字母只用自己的基色及其微调深浅，让叶片有层次但整体是纯色字母
+  const letterShades = LETTER_COLORS.map(c => [
+    c.hex,
+    mix(c.hex, "#fff9ec", 0.20),
+    mix(c.hex, "#2a1f18", 0.14),
+    mix(c.hex, "#ffffff", 0.32),
+    mix(c.hex, "#2a1f18", 0.25)
+  ]);
+
+  const rgba = (hex, alpha) => `rgba(${parseColor(hex).join(",")},${alpha})`;
+  document.documentElement.style.setProperty("--ink", paper.ink);
+  document.documentElement.style.setProperty("--muted", mix(paper.ink, paper.paper, 0.55));
+  // 背景光晕由四个字母的颜色衍生，透出柔和的磨砂玻璃质感
+  LETTER_COLORS.forEach((c, i) => {
+    document.documentElement.style.setProperty(`--glow${i + 1}`, rgba(c.hex, 0.34));
+  });
+
+  document.getElementById("dateText").textContent =
+    `${dateKey} · ${["周日","周一","周二","周三","周四","周五","周六"][now.getDay()]}`;
+
+  // 四种叶形：卵形、披针形、枫叶形、银杏扇形（叶柄根部在原点，叶尖朝 -Y）
+  const LEAF_SHAPES = [
+    {
+      d: "M0,0 C-14,-7 -22,-25 -14,-43 C-9,-54 -3,-59 0,-64 C3,-59 9,-54 14,-43 C22,-25 14,-7 0,0 Z",
+      veins: ["M0,-2 L0,-58", "M0,-18 L-11,-31", "M0,-18 L11,-31", "M0,-34 L-9,-45", "M0,-34 L9,-45"]
+    },
+    {
+      d: "M0,0 C-10,-14 -13,-36 -5,-56 C-2,-62 0,-68 0,-68 C0,-68 2,-62 5,-56 C13,-36 10,-14 0,0 Z",
+      veins: ["M0,-2 L0,-62", "M0,-22 L-7,-35", "M0,-22 L7,-35", "M0,-40 L-4,-50", "M0,-40 L4,-50"]
+    },
+    {
+      d: "M0,0 L-4,-15 L-18,-12 L-12,-27 L-27,-35 L-12,-39 L-14,-53 L-4,-47 L0,-66 L4,-47 L14,-53 L12,-39 L27,-35 L12,-27 L18,-12 L4,-15 Z",
+      veins: ["M0,-2 L0,-60", "M0,-20 L-20,-32", "M0,-20 L20,-32", "M0,-34 L-12,-49", "M0,-34 L12,-49"]
+    },
+    {
+      d: "M0,0 L-2,-14 C-18,-18 -29,-33 -24,-46 C-15,-56 -5,-51 0,-41 C5,-51 15,-56 24,-46 C29,-33 18,-18 2,-14 Z",
+      veins: ["M0,-2 L0,-38", "M0,-14 L-19,-43", "M0,-14 L19,-43", "M0,-14 L-9,-48", "M0,-14 L9,-48"]
+    }
+  ];
+
+  // RLCS 四字母的骨架中心线，每个字母对应一组笔画
+  const LETTERS = [
+    { char: "R", paths: [
+      "M135,410 L135,115 L238,115 C295,115 312,158 312,196 C312,240 278,268 226,268 L135,268",
+      "M214,268 L312,410"
+    ] },
+    { char: "L", paths: ["M398,115 L398,410 L578,410"] },
+    { char: "C", paths: [
+      "M818,165 C798,128 758,112 716,116 C655,122 632,185 632,260 C632,335 655,398 716,405 C760,410 798,392 818,355"
+    ] },
+    { char: "S", paths: [
+      "M1082,152 C1056,116 1008,106 966,122 C920,140 910,182 936,211 C962,240 1024,250 1054,282 C1086,316 1068,376 1018,396 C974,413 926,398 900,362"
+    ] }
+  ];
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const lettersLayer = document.getElementById("letters");
+  const scatterLayer = document.getElementById("scatter");
+  // 每个字母的旋转中心（用于小幅度倾斜）
+  const LETTER_CENTERS = [[224, 262], [488, 262], [725, 262], [991, 262]];
+
+  function leafMarkup(x, y, angleDeg, scale, color, shapeIdx, opacity) {
+    const s = LEAF_SHAPES[shapeIdx];
+    const vein = mix(color, "#fff9ec", 0.55);
+    const edge = mix(color, "#2a1f18", 0.35);
+    const veins = s.veins.map(v =>
+      `<path d="${v}" fill="none" stroke="${vein}" stroke-width="1.05" stroke-linecap="round" opacity="0.62"/>`
+    ).join("");
+    return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${angleDeg.toFixed(1)}) scale(${scale.toFixed(3)})" opacity="${opacity}">`
+      + `<path d="M0,0 Q2,6 0,10" fill="none" stroke="${edge}" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>`
+      + `<path d="${s.d}" fill="${color}" stroke="${edge}" stroke-width="0.7" stroke-linejoin="round"/>`
+      + veins
+      + `</g>`;
+  }
+
+  // 每个字母独立成组，随机上下错位 + 小角度倾斜，枝叶整体一起变换
+  LETTERS.forEach((letter, li) => {
+    const shades = letterShades[li];
+    const twig = mix(LETTER_COLORS[li].hex, "#2a1f18", 0.35);
+    // 上下起伏加大、旋转更明显，但控制在 ±10° / ±52 内以保证 RLCS 仍清晰可辨
+    const dy = rr(-52, 52);
+    const tilt = rr(-10, 10);
+    const [cx, cy] = LETTER_CENTERS[li];
+    const items = [];
+
+    letter.paths.forEach(d => {
+      items.push(`<path d="${d}" fill="none" stroke="${twig}" stroke-width="2.2" stroke-linecap="round" opacity="0.42"/>`);
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", d);
+      const total = path.getTotalLength();
+      const step = 15.5;
+      // 沿骨架采样，在笔画两侧交替布置叶片；同一字母只取该字母颜色的深浅变体
+      for (let dist = 2; dist <= total - 2; dist += step) {
+        const p = path.getPointAtLength(dist);
+        const p2 = path.getPointAtLength(Math.min(dist + 1.5, total));
+        const tangent = Math.atan2(p2.y - p.y, p2.x - p.x) * 180 / Math.PI;
+        for (const side of [-1, 1]) {
+          const spread = rr(4, 12) * side;
+          const nx = Math.cos((tangent + 90) * Math.PI / 180) * spread;
+          const ny = Math.sin((tangent + 90) * Math.PI / 180) * spread;
+          const delta = -side * rr(22, 50);
+          const rotation = tangent + delta + 90 + rr(-7, 7);
+          const scale = rr(0.62, 0.96);
+          items.push(leafMarkup(p.x + nx, p.y + ny, rotation, scale, pick(shades), Math.floor(rand() * LEAF_SHAPES.length), 1));
+        }
+        if (rand() < 0.18) {
+          const rotation = tangent + rr(-24, 24) + 90;
+          items.push(leafMarkup(p.x, p.y, rotation, rr(0.42, 0.62), pick(shades), Math.floor(rand() * LEAF_SHAPES.length), 0.95));
+        }
+        if (rand() < 0.045) {
+          items.push(`<circle cx="${(p.x + rr(-16,16)).toFixed(1)}" cy="${(p.y + rr(-16,16)).toFixed(1)}" r="${rr(2.4,4.2).toFixed(1)}" fill="${mix(LETTER_COLORS[li].hex, "#2a1f18", 0.2)}" opacity="0.82"/>`);
+        }
+      }
+    });
+
+    const g = document.createElementNS(svgNS, "g");
+    g.setAttribute("transform", `translate(0,${dy.toFixed(1)}) rotate(${tilt.toFixed(2)},${cx},${cy})`);
+    g.innerHTML = items.join("");
+    lettersLayer.appendChild(g);
+  });
+
+  // 四周零星飘落的叶片，呼应主题
+  const scatter = [];
+  const marginZones = [
+    [40, 105, 50, 460], [1105, 1165, 50, 460],
+    [110, 1090, 24, 72], [110, 1090, 452, 496]
+  ];
+  for (let i = 0; i < 18; i++) {
+    const z = marginZones[i % marginZones.length];
+    const x = rr(z[0], z[1]);
+    const y = rr(z[2], z[3]);
+    const drift = Math.floor(rand() * 4) * 1.6;
+    const cls = i % 3 === 0 ? ' class="float-leaf"' : '';
+    scatter.push(`<g${cls} style="animation-delay:${(-drift).toFixed(1)}s">`
+      + leafMarkup(x, y, rr(-160, 160), rr(0.35, 0.58), pick(LETTER_COLORS).hex, Math.floor(rand() * LEAF_SHAPES.length), rr(0.45, 0.78))
+      + `</g>`);
+  }
+  scatterLayer.innerHTML = scatter.join("");
+})();
 </script>
 </body>
 </html>
