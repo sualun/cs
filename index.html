@@ -5,19 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RLCS</title>
 <style>
+  /* 风格 B · 暮色烟晶：深色无边框，字母色彩化作暗场中的柔光 */
   :root {
-    --ink: #3d3a33;
-    --muted: #8b877b;
-    --glow1: rgba(184, 51, 42, .22);
-    --glow2: rgba(95, 160, 82, .22);
-    --glow3: rgba(232, 185, 43, .22);
-    --glow4: rgba(64, 111, 168, .22);
+    --ink: #f3efe9;
+    --muted: #b7b4c2;
+    --glow1: rgba(184, 51, 42, .30);
+    --glow2: rgba(95, 160, 82, .30);
+    --glow3: rgba(232, 185, 43, .30);
+    --glow4: rgba(64, 111, 168, .30);
+    --bg1: #10111b;
+    --bg2: #1a192a;
+    --bg3: #121722;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
   body {
     position: relative;
-    background: linear-gradient(135deg, #f9f8f5 0%, #eef1f4 48%, #f8f5f0 100%);
+    background: linear-gradient(145deg, var(--bg1) 0%, var(--bg2) 46%, var(--bg3) 100%);
     color: var(--ink);
     display: flex;
     align-items: center;
@@ -25,61 +29,40 @@
     padding: 32px 22px;
     overflow: hidden;
   }
-  /* 随四字母颜色生成的柔和光晕，缓慢流动，透过玻璃面板呈现层次 */
   body::before {
     content: "";
     position: fixed;
-    inset: -12%;
+    inset: -18%;
     z-index: 0;
     pointer-events: none;
-    filter: blur(48px);
+    filter: blur(92px);
+    opacity: .85;
     background-image:
-      radial-gradient(38% 42% at 16% 22%, var(--glow1) 0%, transparent 72%),
-      radial-gradient(36% 40% at 84% 20%, var(--glow2) 0%, transparent 72%),
-      radial-gradient(40% 44% at 20% 82%, var(--glow3) 0%, transparent 72%),
-      radial-gradient(38% 42% at 82% 80%, var(--glow4) 0%, transparent 72%);
-    animation: ambient 20s ease-in-out infinite alternate;
-    transition: opacity .6s ease;
+      radial-gradient(30% 46% at 17% 50%, var(--glow1) 0%, transparent 74%),
+      radial-gradient(30% 46% at 39% 50%, var(--glow2) 0%, transparent 74%),
+      radial-gradient(30% 46% at 62% 50%, var(--glow3) 0%, transparent 74%),
+      radial-gradient(30% 46% at 84% 50%, var(--glow4) 0%, transparent 74%);
+    animation: ambient 22s ease-in-out infinite alternate;
   }
   @keyframes ambient {
-    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-    to   { transform: translate3d(1.5%, 1%, 0) scale(1.07); }
+    from { transform: translate3d(-2%, -1%, 0) scale(1); }
+    to   { transform: translate3d(2%, 1%, 0) scale(1.07); }
   }
   .sheet {
     position: relative;
     z-index: 1;
     width: min(1160px, 100%);
-    padding: 14px 26px 20px;
-    border-radius: 24px;
-    background: linear-gradient(145deg, rgba(255,255,255,.52) 0%, rgba(255,255,255,.20) 100%);
-    backdrop-filter: blur(26px) saturate(150%);
-    -webkit-backdrop-filter: blur(26px) saturate(150%);
-    border: 1px solid rgba(255,255,255,.72);
-    box-shadow:
-      0 32px 72px rgba(34, 40, 52, .10),
-      0 4px 16px rgba(34, 40, 52, .04),
-      inset 0 1px 1px rgba(255,255,255,.92),
-      inset 0 -1px 1px rgba(255,255,255,.32);
-    overflow: hidden;
-  }
-  /* 玻璃边缘的高光折射 */
-  .sheet::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: inherit;
-    background: radial-gradient(70% 50% at 12% 0%, rgba(255,255,255,.46) 0%, transparent 70%);
+    padding: 0;
   }
   .date {
     position: relative;
     z-index: 2;
     font-size: 11px;
     letter-spacing: .14em;
-    color: var(--muted);
+    color: rgba(255,255,255,.62);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     text-align: right;
-    opacity: .8;
+    opacity: .5;
   }
   svg#art {
     position: relative;
@@ -96,7 +79,6 @@
   }
   @media (max-width: 720px) {
     body { padding: 16px 10px; }
-    .sheet { padding: 10px 12px 14px; border-radius: 18px; }
     .date { font-size: 10px; }
   }
 </style>
@@ -118,24 +100,6 @@
 <script>
 (function () {
   "use strict";
-
-  // 14 种植物叶色，按色相间隔挑选出 4 种分配给 R / L / C / S
-  const LEAF_COLORS = [
-    { name: "枫叶红", hex: "#b8332a" },
-    { name: "绛红",   hex: "#a32c46" },
-    { name: "珊瑚橙", hex: "#e06d53" },
-    { name: "琥珀橙", hex: "#d97a2b" },
-    { name: "银杏黄", hex: "#e8b92b" },
-    { name: "橄榄黄", hex: "#9aa841" },
-    { name: "春芽绿", hex: "#5fa052" },
-    { name: "松针青", hex: "#2f6b56" },
-    { name: "荷塘碧", hex: "#3d9c98" },
-    { name: "湖蓝",   hex: "#4d8ec4" },
-    { name: "靛蓝",   hex: "#406fa8" },
-    { name: "紫藤紫", hex: "#8f5aa8" },
-    { name: "藕荷",   hex: "#b67db4" },
-    { name: "樱花粉", hex: "#e398ab" }
-  ];
 
   // 中性纸色，衬托四个字母各自的色彩
   const PAPERS = [
@@ -184,39 +148,52 @@
     const c = a.map((x, i) => Math.round(x + (b[i] - x) * t));
     return `rgb(${c[0]},${c[1]},${c[2]})`;
   }
-  function hueOf(hex) {
-    const [r, g, b] = parseColor(hex).map(v => v / 255);
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-    let h = 0;
-    if (d) {
-      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-      else if (max === g) h = ((b - r) / d + 2) / 6;
-      else h = ((r - g) / d + 4) / 6;
-    }
-    return h * 360;
-  }
   function hueDist(a, b) {
     const d = Math.abs(a - b) % 360;
     return Math.min(d, 360 - d);
+  }
+  function hslToHex(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    const hx = x => Math.round(x * 255).toString(16).padStart(2, "0");
+    return `#${hx(f(0))}${hx(f(8))}${hx(f(4))}`;
   }
 
   // 按日期哈希决定当日基础，再叠加刷新随机量：日期相关，刷新换色
   const dayBase = hashString(dateKey);
   const paper = PAPERS[(dayBase + Math.floor(rand() * PAPERS.length)) % PAPERS.length];
 
-  // 先随机洗牌，再贪心挑出色相尽可能分散的 4 种颜色
-  const shuffled = LEAF_COLORS.slice().sort(() => rand() - 0.5);
-  const chosen = [shuffled[0]];
-  while (chosen.length < 4) {
-    let best = null, bestScore = -1;
-    for (const item of shuffled) {
-      if (chosen.includes(item)) continue;
-      const score = Math.min(...chosen.map(c => hueDist(hueOf(c.hex), hueOf(item.hex)))) + rand() * 8;
-      if (score > bestScore) { bestScore = score; best = item; }
-    }
-    chosen.push(best);
+  // 在 HSL 连续空间里用随机浮点数生成颜色：色相 360° × 饱和度 24% × 明度 14%
+  // 约 12 万种以上的可选组合（实际连续取值远不止此），不再受固定色板限制
+  function randomLeafColor() {
+    const h = rr(0, 360);
+    // 黄绿区间略压低明度、蓝紫区间略提亮，保证在浅色玻璃上清晰耐看
+    const lBias = (h >= 35 && h <= 95) ? -6 : (h >= 195 && h <= 305) ? 4 : 0;
+    const s = rr(50, 74);
+    const l = rr(42, 56) + lBias;
+    return { hex: hslToHex(h, s, l), hue: h };
   }
-  const LETTER_COLORS = chosen;
+
+  // 为 R / L / C / S 各随机生成一种颜色，要求色相至少相隔 52°，避免字母撞色
+  const LETTER_COLORS = [];
+  for (let i = 0; i < 4; i++) {
+    let candidate = null;
+    for (let tries = 0; tries < 300; tries++) {
+      const c = randomLeafColor();
+      if (LETTER_COLORS.every(other => hueDist(c.hue, other.hue) >= 52)) {
+        candidate = c;
+        break;
+      }
+    }
+    if (!candidate) {
+      const h = (i * 90 + rr(0, 25)) % 360;
+      candidate = { hex: hslToHex(h, rr(52, 72), rr(42, 55)), hue: h };
+    }
+    LETTER_COLORS.push(candidate);
+  }
 
   // 每个字母只用自己的基色及其微调深浅，让叶片有层次但整体是纯色字母
   const letterShades = LETTER_COLORS.map(c => [
@@ -230,10 +207,20 @@
   const rgba = (hex, alpha) => `rgba(${parseColor(hex).join(",")},${alpha})`;
   document.documentElement.style.setProperty("--ink", paper.ink);
   document.documentElement.style.setProperty("--muted", mix(paper.ink, paper.paper, 0.55));
-  // 背景光晕由四个字母的颜色衍生，透出柔和的磨砂玻璃质感
+  // 背景光晕由四个字母的颜色衍生，柔和晕染进底色
   LETTER_COLORS.forEach((c, i) => {
     document.documentElement.style.setProperty(`--glow${i + 1}`, rgba(c.hex, 0.34));
   });
+
+  // 底色同样在 HSL 连续空间随机生成：色相 360° × 饱和度 30% × 明度 12%
+  // 约 12.9 万种组合（连续取值远不止），每个刷新都是不同的暗调气质
+  const bgH = rr(0, 360);
+  const bgS = rr(12, 42);
+  const bgL = rr(6, 18);
+  const hsl = (h, s, l) => `hsl(${h.toFixed(1)}, ${s.toFixed(1)}%, ${Math.max(4, Math.min(28, l)).toFixed(1)}%)`;
+  document.documentElement.style.setProperty("--bg1", hsl(bgH, bgS, bgL));
+  document.documentElement.style.setProperty("--bg2", hsl(bgH + rr(16, 48), bgS * rr(0.85, 1.10), bgL + rr(3, 6)));
+  document.documentElement.style.setProperty("--bg3", hsl(bgH - rr(12, 42), bgS * rr(0.80, 1.05), bgL - rr(2, 3)));
 
   document.getElementById("dateText").textContent =
     `${dateKey} · ${["周日","周一","周二","周三","周四","周五","周六"][now.getDay()]}`;
